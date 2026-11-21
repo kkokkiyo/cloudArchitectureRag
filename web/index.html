@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ResearchMate</title>
+<style>body{margin:0;background:#eef3f8;color:#142c44;font:1rem/1.6 system-ui,sans-serif}main{max-width:680px;margin:10vh auto;padding:clamp(1.5rem,6vw,4rem);background:white;border:1px solid #ccd8e4;border-radius:16px}h1{font-size:clamp(2rem,7vw,4rem);line-height:1;margin:0 0 1rem}button{background:#174d92;color:white;border:0;border-radius:8px;padding:.75rem 1rem;font:inherit;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef3f8;padding:1rem;border-radius:8px}</style>
+<main><h1>ResearchMate</h1><p>논문을 정리하고 출처를 확인하며 질문하는 연구 보조 서비스입니다.</p>
+<button id="check" type="button">API 연결 확인</button><pre id="result" aria-live="polite">GET /health 연결을 확인할 수 있습니다.</pre></main>
+<script>
+const endpoint = '__HEALTH_ENDPOINT__';
+const button = document.querySelector('#check');
+const result = document.querySelector('#result');
+button.addEventListener('click', async () => {
+  button.disabled = true;
+  result.textContent = 'API에 연결하는 중입니다.';
+  try {
+    const response = await fetch(endpoint, {cache: 'no-store', signal: AbortSignal.timeout(10000)});
+    const payload = await response.json();
+    result.textContent = 'HTTP ' + response.status + '\n' + JSON.stringify(payload, null, 2);
+  } catch (error) {
+    result.textContent = '연결 확인 실패: ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+</script></html>
