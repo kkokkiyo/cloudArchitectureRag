@@ -1,0 +1,60 @@
+[
+  {
+    "id": "selfrag-retrieval",
+    "title": "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection",
+    "section": "Abstract · adaptive retrieval",
+    "url": "https://arxiv.org/abs/2310.11511",
+    "terms": [
+      "self-rag",
+      "self rag",
+      "셀프랙",
+      "셀프 래그",
+      "검색",
+      "필요",
+      "적응형",
+      "retrieval",
+      "reflection",
+      "반성 토큰",
+      "비평"
+    ],
+    "text": "Self-RAG는 매번 고정된 수의 문단을 넣는 대신 필요에 따라 검색을 수행한다. 특수한 reflection token을 학습해 검색 여부를 결정하고, 검색한 문단의 관련성과 생성 결과를 평가한다."
+  },
+  {
+    "id": "raft-training",
+    "title": "RAFT: Adapting Language Model to Domain Specific RAG",
+    "section": "Abstract · domain-specific training",
+    "url": "https://arxiv.org/abs/2403.10131",
+    "terms": [
+      "raft",
+      "래프트",
+      "검색",
+      "학습",
+      "훈련",
+      "방해 문서",
+      "인용",
+      "distractor",
+      "fine-tuning",
+      "도메인"
+    ],
+    "text": "RAFT는 특정 도메인의 오픈북 질문 응답에 모델을 적응시키는 훈련 방법이다. 관련 문서와 방해 문서를 함께 제시하고, 답을 뒷받침하는 문서를 찾아 근거를 인용하면서 질문에 답하도록 학습시킨다."
+  },
+  {
+    "id": "ragas-metrics",
+    "title": "RAGAS: Automated Evaluation of Retrieval Augmented Generation",
+    "section": "Abstract · reference-free evaluation",
+    "url": "https://arxiv.org/abs/2309.15217",
+    "terms": [
+      "ragas",
+      "라가스",
+      "평가",
+      "정답",
+      "충실성",
+      "관련성",
+      "faithfulness",
+      "reference-free",
+      "evaluation",
+      "검색"
+    ],
+    "text": "Ragas는 RAG 파이프라인을 사람이 작성한 기준 정답 없이 평가하는 방식을 제안한다. 검색 문맥이 질문에 관련 있는지, 답변이 문맥에 근거하는지, 답변이 질문에 관련 있는지 등 서로 다른 측면을 평가한다."
+  }
+]
