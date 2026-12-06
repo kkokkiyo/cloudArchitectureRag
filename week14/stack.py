@@ -46,7 +46,7 @@ def build():
         "Enabled":True,"DefaultRootObject":"index.html","PriceClass":"PriceClass_100","HttpVersion":"http2",
         "Origins":[{"Id":"Web","DomainName":get("Web","RegionalDomainName"),"S3OriginConfig":{"OriginAccessIdentity":""},"OriginAccessControlId":get("Oac","Id")}],
         "DefaultCacheBehavior":{"TargetOriginId":"Web","ViewerProtocolPolicy":"redirect-to-https",
-                                "CachePolicyId":"413f1606-6f4f-48f3-9df3-4b5a84be39ad"}})
+                                "CachePolicyId":"4135ea2d-6df8-44a3-9df3-4b5a84be39ad"}})
     add("WebPolicy","AWS::S3::BucketPolicy",Bucket=ref("Web"),PolicyDocument={"Version":"2012-10-17","Statement":[
         {"Effect":"Allow","Principal":{"Service":"cloudfront.amazonaws.com"},"Action":"s3:GetObject",
          "Resource":sub("${Web.Arn}/*"),"Condition":{"StringEquals":{"AWS:SourceArn":sub("arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}")}}}]})
