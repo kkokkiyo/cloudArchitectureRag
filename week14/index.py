@@ -370,12 +370,17 @@ def api(owner,method,path,body):
         summary["sources"]=[citation(owner,e,{paper:row}) for e in summary["sources"]]
         return summary
     if method=="POST" and parts[2:]==["retry"] and row["status"] in ("failed","queued"):
-        if row.get("source"):
-            data=download_pdf(row["source"])
-            S3.put_object(Bucket=RAW,Key=path_key,Body=data,ContentType="application/pdf")
-        else:
-            S3.copy_object(Bucket=RAW,Key=path_key,CopySource={"Bucket":RAW,"Key":path_key},
-                           MetadataDirective="REPLACE",ContentType="application/pdf")
+        data=download_pdf(row["source"]) if row.get("source") else None
+        update_paper(key,"queued")
+        try:
+            if data is not None:
+                S3.put_object(Bucket=RAW,Key=path_key,Body=data,ContentType="application/pdf")
+            else:
+                S3.copy_object(Bucket=RAW,Key=path_key,CopySource={"Bucket":RAW,"Key":path_key},
+                               MetadataDirective="REPLACE",ContentType="application/pdf")
+        except Exception:
+            update_paper(key,"failed","SourceWriteFailed")
+            raise
         return {"status":"queued"}
     if method=="DELETE" and len(parts)==2 and row["status"] in ("ready","failed","queued"):
         manifest=result_key(owner,paper,"index")
