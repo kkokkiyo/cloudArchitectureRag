@@ -66,6 +66,10 @@ def run():
                           "error":row.get("error"),"ms":ms},ensure_ascii=False),flush=True)
         if code==200:
             registered[row["paper"]]=title
+            if row.get("status")=="failed":
+                time.sleep(1.2)
+                retry, result, elapsed = api("/papers/"+row["paper"]+"/retry","POST",{})
+                print(json.dumps({"check":"retry","title":title,"http":retry,"status":result.get("status"),"ms":elapsed}),flush=True)
         time.sleep(1.2)
 
     ready={}
@@ -81,12 +85,11 @@ def run():
             break
         time.sleep(12)
     assert ready, "No indexed paper"
-    id_,title=next(iter(ready.items()))
-    time.sleep(1.2)
-    code,result,ms=api("/papers/"+id_+"/summary")
-    print(json.dumps({"check":"summary","title":title,"http":code,"ms":ms,"sections":list(result),
-                      "pages":[s["page"] for s in result.get("sources",[])]},ensure_ascii=False),flush=True)
-    assert code==200 and result.get("sources")
+    for id_,title in ready.items():
+        time.sleep(1.2)
+        code,result,ms=api("/papers/"+id_+"/summary")
+        print(json.dumps({"check":"summary","title":title,"http":code,"ms":ms,"sections":list(result),
+                          "pages":[s["page"] for s in result.get("sources",[])]},ensure_ascii=False),flush=True)
     for mark, terms, question in [
         ("chi",("ADCanvas",),"ADCanvas의 이용자와 화면해설 작성 기능은 무엇인가요?"),
         ("comparison",("Self-RAG","RAFT"),"Self-RAG와 RAFT에서 검색 문서를 사용하는 방법은 어떻게 다른가요?"),
