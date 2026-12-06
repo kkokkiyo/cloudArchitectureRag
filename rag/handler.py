@@ -8,7 +8,6 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 CORPUS = json.loads(Path(__file__).with_name("corpus.json").read_text(encoding="utf-8"))
 NO_EVIDENCE = {"status": "insufficient_evidence", "answer": "등록한 논문에서 질문을 뒷받침할 근거를 찾지 못했습니다.", "sources": []}
-NAME_TERMS = {"selfrag-retrieval": ("self-rag", "self rag", "셀프랙", "셀프 래그"), "raft-training": ("raft", "래프트"), "ragas-metrics": ("ragas", "라가스")}
 HYPHENS = str.maketrans("‐‑‒–—−", "------")
 
 
@@ -20,7 +19,7 @@ def matches(question, term):
 
 def retrieve(question):
     question = question.casefold().translate(HYPHENS)
-    named = [row["id"] for row in CORPUS if any(matches(question, t) for t in NAME_TERMS[row["id"]])]
+    named = [row["id"] for row in CORPUS if any(matches(question, t) for t in row["aliases"])]
     scored = []
     for row in CORPUS:
         if named and row["id"] not in named:
@@ -62,7 +61,7 @@ def generate(question, evidence):
     available = {row["id"]: row for row in evidence}
     if not answer.strip() or not ids or not all(i in available for i in ids):
         raise ValueError("Invalid model citations")
-    sources = [{key: available[i][key] for key in ("title", "section", "url")} for i in dict.fromkeys(ids)]
+    sources = [{key: available[i][key] for key in ("title", "section", "url", "evidence_scope", "venue") if key in available[i]} for i in dict.fromkeys(ids)]
     return {"status": "answered", "answer": answer, "sources": sources}
 
 

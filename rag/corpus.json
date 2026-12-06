@@ -17,7 +17,14 @@
       "반성 토큰",
       "비평"
     ],
-    "text": "Self-RAG는 매번 고정된 수의 문단을 넣는 대신 필요에 따라 검색을 수행한다. 특수한 reflection token을 학습해 검색 여부를 결정하고, 검색한 문단의 관련성과 생성 결과를 평가한다."
+    "text": "Self-RAG는 매번 고정된 수의 문단을 넣는 대신 필요에 따라 검색을 수행한다. 특수한 reflection token을 학습해 검색 여부를 결정하고, 검색한 문단의 관련성과 생성 결과를 평가한다.",
+    "aliases": [
+      "self-rag",
+      "self rag",
+      "셀프랙",
+      "셀프 래그"
+    ],
+    "evidence_scope": "abstract_summary"
   },
   {
     "id": "raft-training",
@@ -36,7 +43,12 @@
       "fine-tuning",
       "도메인"
     ],
-    "text": "RAFT는 특정 도메인의 오픈북 질문 응답에 모델을 적응시키는 훈련 방법이다. 관련 문서와 방해 문서를 함께 제시하고, 답을 뒷받침하는 문서를 찾아 근거를 인용하면서 질문에 답하도록 학습시킨다."
+    "text": "RAFT는 특정 도메인의 오픈북 질문 응답에 모델을 적응시키는 훈련 방법이다. 관련 문서와 방해 문서를 함께 제시하고, 답을 뒷받침하는 문서를 찾아 근거를 인용하면서 질문에 답하도록 학습시킨다.",
+    "aliases": [
+      "raft",
+      "래프트"
+    ],
+    "evidence_scope": "abstract_summary"
   },
   {
     "id": "ragas-metrics",
@@ -55,6 +67,154 @@
       "evaluation",
       "검색"
     ],
-    "text": "Ragas는 RAG 파이프라인을 사람이 작성한 기준 정답 없이 평가하는 방식을 제안한다. 검색 문맥이 질문에 관련 있는지, 답변이 문맥에 근거하는지, 답변이 질문에 관련 있는지 등 서로 다른 측면을 평가한다."
+    "text": "Ragas는 RAG 파이프라인을 사람이 작성한 기준 정답 없이 평가하는 방식을 제안한다. 검색 문맥이 질문에 관련 있는지, 답변이 문맥에 근거하는지, 답변이 질문에 관련 있는지 등 서로 다른 측면을 평가한다.",
+    "aliases": [
+      "ragas",
+      "라가스"
+    ],
+    "evidence_scope": "abstract_summary"
+  },
+  {
+    "id": "chi26-captions",
+    "title": "Like, Comment & Caption: A Decade of Social Media Video Caption Research (2015–2025)",
+    "venue": "CHI 2026 · Best Paper",
+    "section": "초록 기반 요약",
+    "url": "https://doi.org/10.1145/3772318.3791868",
+    "aliases": [
+      "participatory captioning",
+      "like comment caption",
+      "참여형 자막"
+    ],
+    "terms": [
+      "소셜",
+      "자막",
+      "social media",
+      "caption",
+      "시청자"
+    ],
+    "text": "2015~2025년 소셜 미디어 영상 자막 연구를 검토했다. 자막은 시청자, 제작자, 플랫폼이 함께 형성하는 기반이며 청각장애·신경다양성·다언어 시청자는 피드백 경로를 필요로 하지만 제작 도구 지원은 부족하다고 정리했다. 이에 참여형 자막(Participatory Captioning) 프레임워크를 제안했다.",
+    "evidence_scope": "abstract_summary"
+  },
+  {
+    "id": "assets25-neurobridge",
+    "title": "NeuroBridge: Using Generative AI to Bridge Cross-neurotype Communication Differences through Neurotypical Perspective-taking",
+    "venue": "ASSETS 2025 · Best Student Paper",
+    "section": "초록 기반 요약",
+    "url": "https://doi.org/10.1145/3663547.3746337",
+    "aliases": [
+      "neurobridge",
+      "뉴로브리지"
+    ],
+    "terms": [
+      "자폐",
+      "신경다양성",
+      "autistic",
+      "neurotypical",
+      "관점"
+    ],
+    "text": "NeuroBridge는 비자폐 참여자가 자폐인의 관점을 고려하도록 돕는 생성형 AI 도구다. 대화 상황에 맞춰 여러 표현과 피드백을 제공하는 방식을 탐색했으며, 논문 초록은 비자폐 참여자 12명을 대상으로 한 연구를 보고한다.",
+    "evidence_scope": "abstract_summary"
+  },
+  {
+    "id": "chi25-tactile-creators",
+    "title": "What Would I Want to Make? Probably Everything: Practices and Speculations of Blind and Low Vision Tactile Graphics Creators",
+    "venue": "CHI 2025",
+    "section": "초록 기반 요약",
+    "url": "https://doi.org/10.1145/3706598.3714173",
+    "aliases": [
+      "tactile graphics creators",
+      "clepper",
+      "촉각 그래픽 제작자"
+    ],
+    "terms": [
+      "촉각",
+      "제작",
+      "인터뷰",
+      "tactile",
+      "makers"
+    ],
+    "text": "촉각 그래픽을 사용하고 제작해 본 시각장애·저시력 성인 14명을 인터뷰했다. 참여자는 접근하기 쉽지만 표현 정밀도가 낮은 공예 재료와 높은 정밀도를 제공하지만 접근성이 낮은 장비 사이에서 선택해야 했다. 연구는 설계·공유·재제작 과정의 접근성 향상을 제안한다.",
+    "evidence_scope": "abstract_summary"
+  },
+  {
+    "id": "assets25-genai-tactile",
+    "title": "A Comparative Evaluation of GenAI-Assisted Tactile Graphics from the Perspective of Totally Blind Professionals in Tactile Graphic Supervision",
+    "venue": "ASSETS 2025 · Poster",
+    "section": "초록 기반 요약",
+    "url": "https://doi.org/10.1145/3663547.3759740",
+    "aliases": [
+      "genai-assisted tactile graphics",
+      "다나카 촉각",
+      "생성형 ai 촉각 그래픽"
+    ],
+    "terms": [
+      "촉각",
+      "평가",
+      "생성형",
+      "촉각 그림책",
+      "tactile"
+    ],
+    "text": "촉각 그림책의 맥락에서 전맹 전문가 관점으로 기존 방식과 생성형 AI를 보조로 사용한 촉각 그래픽을 비교한 연구다.",
+    "evidence_scope": "abstract_summary"
+  },
+  {
+    "id": "chi26-adcanvas",
+    "title": "ADCanvas: Accessible and Conversational Audio Description Authoring for Blind and Low Vision Creators",
+    "venue": "CHI 2026",
+    "section": "초록 기반 요약",
+    "url": "https://doi.org/10.1145/3772318.3791158",
+    "aliases": [
+      "adcanvas",
+      "ad canvas"
+    ],
+    "terms": [
+      "화면해설",
+      "영상",
+      "스크린리더",
+      "audio description",
+      "키보드"
+    ],
+    "text": "ADCanvas는 대화형 에이전트, 키보드 재생 제어, 스크린리더 호환 편집기를 결합한 음성 화면해설 제작 도구다. 시각장애·저시력 영상 제작자 12명은 AI를 정보 확인과 초안 작성에 활용하며 검증과 편집에 대한 통제권을 유지했다.",
+    "evidence_scope": "abstract_summary"
+  },
+  {
+    "id": "chi26-ability-heuristics",
+    "title": "Ability Heuristics for Conducting Accessibility Inspections",
+    "venue": "CHI 2026",
+    "section": "초록 기반 요약",
+    "url": "https://faculty.washington.edu/wobbrock/pubs/chi-26.05.pdf#page=1",
+    "aliases": [
+      "ability heuristics",
+      "능력 휴리스틱"
+    ],
+    "terms": [
+      "접근성",
+      "평가",
+      "wcag",
+      "디자인 학생",
+      "검사"
+    ],
+    "text": "이 연구는 접근성 검사를 돕는 아홉 가지 휴리스틱을 제안했다. 디자인 학생 37명을 대상으로 일반 사용성 휴리스틱 및 WCAG와 비교했으며, 제안 방법은 접근성 기능의 품질을 강조하고 더 다양한 장애 집단에 걸친 문제를 찾아냈다.",
+    "evidence_scope": "abstract_summary"
+  },
+  {
+    "id": "chi26-promise-peril",
+    "title": "Promise or Peril? Exploring Black Adults’ Perspectives on the Use of Artificial Intelligence in Health Contexts",
+    "venue": "CHI 2026 · Best Paper",
+    "section": "초록 기반 요약",
+    "url": "https://doi.org/10.1145/3772318.3791451",
+    "aliases": [
+      "promise or peril",
+      "parker"
+    ],
+    "terms": [
+      "건강",
+      "흑인",
+      "형평성",
+      "health ai",
+      "의료 ai"
+    ],
+    "text": "흑인 성인 18명이 참여한 정성 워크숍에서 의료 AI에 관한 기대와 우려를 조사했다. 참여자는 두 번째 의견 등 구조적 장벽을 완화할 가능성에 조심스러운 기대를 보이면서도 알고리즘 편향과 불공정한 활용이 건강 불평등을 심화할 수 있다고 우려했다.",
+    "evidence_scope": "abstract_summary"
   }
 ]
