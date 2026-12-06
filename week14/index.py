@@ -290,14 +290,24 @@ def summarize(evidence,title):
     summary=nova(f"{title} 논문의 목적, 방법, 데이터, 결과, 한계를 근거와 함께 요약하세요.",evidence,summary=True)
     if summary["sources"]:
         return summary
-    alternate=nova("근거에 나오는 핵심만 요약하세요. 각 문장을 목적:, 방법:, 데이터:, 결과:, 한계: 중 하나로 시작하고, 인용 ID를 함께 반환하세요.",evidence[:8])
-    fields={"목적":"purpose","방법":"methods","데이터":"data","결과":"results","한계":"limitations"}
-    empty={field:"" for field in fields.values()}
-    if not alternate["sources"]:
-        return {**empty,"sources":[]}
-    for label, value in re.findall(r"(목적|방법|데이터|결과|한계)\\s*[:：]\\s*(.*?)(?=\\s*(?:목적|방법|데이터|결과|한계)\\s*[:：]|$)",alternate["answer"],re.S):
-        empty[fields[label]]=value.strip()
-    return {**empty,"sources":alternate["sources"] if any(empty.values()) else []}
+    fields={"purpose":"연구의 목적","methods":"연구 방법","data":"사용한 데이터 또는 연구 참여자","results":"연구 결과","limitations":"논문이 직접 보고한 한계"}
+
+    def summarize_field(item):
+        field,label=item
+        input_rows=evidence[:4] if field=="purpose" else evidence[:9]
+        result=nova(f"{title}에서 {label}을 설명하는 근거를 찾아 한두 문장으로 답하세요. 출처 ID를 함께 반환하세요.",input_rows)
+        return field,result
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        sections=list(pool.map(summarize_field,fields.items()))
+    selected = {}
+    for field,result in sections:
+        if result["answer"].strip() and result["sources"]:
+            selected[field]=result["answer"]
+    sources={(row["page"],row["chunk"]):row for field,result in sections if field in selected
+             for row in result["sources"]}
+    return {**dict.fromkeys(fields,""),**selected,"sources":list(sources.values())}
+
 
 def citation(owner, row, records):
     paper=records[row["paper"]]
