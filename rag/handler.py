@@ -45,7 +45,7 @@ def generate(question, evidence):
         "type": "object",
         "properties": {
             "answer": {"type": "string"},
-            "citations": {"type": "array", "items": {"type": "string"}},
+            "citations": {"type": "array", "items": {"type": "string", "enum": [row["id"] for row in evidence]}},
         },
         "required": ["answer", "citations"],
     }
@@ -74,6 +74,7 @@ def generate(question, evidence):
     answer, ids = parsed["answer"], parsed["citations"]
     if not isinstance(answer, str) or not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
         raise ValueError("Unexpected model output")
+    ids = [i.strip().removeprefix("(").removesuffix(")") for i in ids]
     if not answer.strip() and not ids:
         return NO_EVIDENCE
     available = {row["id"]: row for row in evidence}
