@@ -186,9 +186,8 @@ def nova(prompt, evidence, summary=False):
     available = labels
     logger.info("generation mode=%s evidence_count=%s citation_count=%s has_text=%s",
                 "summary" if summary else "answer",len(evidence),len(ids),any(call[k].strip() for k in keys))
-    if any(key not in available for key in ids):
-        raise ValueError("Unknown citation")
-    return {**{k:call[k] for k in keys},"sources":[available[k] for k in dict.fromkeys(ids)]}
+    valid_ids=[key for key in dict.fromkeys(ids) if key in available]
+    return {**{k:call[k] for k in keys},"sources":[available[k] for k in valid_ids]}
 
 def object_key(owner,paper):
     return f"papers/{owner}/{paper}.pdf"
@@ -422,6 +421,9 @@ def api(owner,method,path,body):
             save_json(summary_path,summary)
         else:
             summary=s3_json(RESULTS,summary_path)
+            if not summary["sources"]:
+                fields=("purpose","methods","data","results","limitations")
+                summary={**summary,**dict.fromkeys(fields,"")}
         summary["sources"]=[citation(owner,e,{paper:row}) for e in summary["sources"]]
         return summary
     if method=="POST" and parts[2:]==["retry"] and row["status"] in ("failed","queued"):
