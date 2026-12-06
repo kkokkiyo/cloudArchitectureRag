@@ -84,8 +84,8 @@ def get_paper(owner, paper):
 
 def update_paper(key, state, failure=""):
     TABLE.update_item(Key=key, UpdateExpression="SET #status = :s, failure = :f",
-                      ConditionExpression="attribute_exists(owner)",
-                      ExpressionAttributeNames={"#status":"status"},
+                      ConditionExpression="attribute_exists(#owner)",
+                      ExpressionAttributeNames={"#status":"status","#owner":"owner"},
                       ExpressionAttributeValues={":s":state,":f":failure})
 
 def papers(owner):
@@ -312,7 +312,7 @@ def api(owner,method,path,body):
                "authors":str(body.get("authors",""))[:250],"year":str(body.get("year",""))[:4],
                "license":str(body.get("license",""))[:80],"source":source,"registeredAt":int(time.time()),"status":"queued"}
         pdf = download_pdf(source) if source else None
-        TABLE.put_item(Item=row,ConditionExpression="attribute_not_exists(owner)")
+        TABLE.put_item(Item=row,ConditionExpression="attribute_not_exists(#owner)",ExpressionAttributeNames={"#owner":"owner"})
         if pdf is not None:
             try:
                 S3.put_object(Bucket=RAW, Key=object_key(owner,paper), Body=pdf,ContentType="application/pdf")
@@ -360,8 +360,8 @@ def api(owner,method,path,body):
         if not values:
             raise ApiError("수정할 서지정보가 없습니다.")
         return TABLE.update_item(Key=key,UpdateExpression="SET "+", ".join(f"#{k} = :{k}" for k in values),
-            ExpressionAttributeNames={f"#{k}":k for k in values},ExpressionAttributeValues={f":{k}":v for k,v in values},
-            ConditionExpression="attribute_exists(owner)",ReturnValues="ALL_NEW")["Attributes"]
+            ExpressionAttributeNames={"#owner":"owner",**{f"#{k}":k for k in values}},ExpressionAttributeValues={f":{k}":v for k,v in values},
+            ConditionExpression="attribute_exists(#owner)",ReturnValues="ALL_NEW")["Attributes"]
     if method=="GET" and parts[2:]==["summary"]:
         if row["status"]!="ready":
             raise ApiError("요약이 아직 준비되지 않았습니다.",409)
