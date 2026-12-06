@@ -272,7 +272,7 @@ def worker(action,event):
                 logger.warning("vector_bulk_failure paper=%s type=%s status=%s",paper,first["error"]["type"],first["status"])
                 raise ValueError("Vector indexing failed")
         summary_input = choose_summary_chunks(evidence)
-        summary = nova("논문의 목적, 방법, 데이터, 결과와 한계를 요약하세요.",summary_input,summary=True)
+        summary = summarize(summary_input,get_paper(owner,paper)["title"])
         save_json(result_key(owner,paper,"summary"),summary)
         save_json(result_key(owner,paper,"index"),stored_ids)
         update_paper(key,"ready")
@@ -285,6 +285,20 @@ def choose_summary_chunks(evidence):
     interesting = [e for e in evidence if e["section"].lower() in
                    {"method","methods","methodology","results","limitations","discussion","conclusion"}]
     return list({e["chunk"]:e for e in [*head,*interesting[:8],*evidence[-3:]]}.values())
+
+def summarize(evidence,title):
+    evidence=[{**row,"title":title} for row in evidence]
+    summary=nova(f"{title} 논문의 목적, 방법, 데이터, 결과, 한계를 근거와 함께 요약하세요.",evidence,summary=True)
+    if summary["sources"]:
+        return summary
+    alternate=nova("근거에 나오는 핵심만 요약하세요. 각 문장을 목적:, 방법:, 데이터:, 결과:, 한계: 중 하나로 시작하고, 인용 ID를 함께 반환하세요.",evidence[:8])
+    fields={"목적":"purpose","방법":"methods","데이터":"data","결과":"results","한계":"limitations"}
+    empty={field:"" for field in fields.values()}
+    if not alternate["sources"]:
+        return {**empty,"sources":[]}
+    for label, value in re.findall(r"(목적|방법|데이터|결과|한계)\\s*[:：]\\s*(.*?)(?=\\s*(?:목적|방법|데이터|결과|한계)\\s*[:：]|$)",alternate["answer"],re.S):
+        empty[fields[label]]=value.strip()
+    return {**empty,"sources":alternate["sources"] if any(empty.values()) else []}
 
 def citation(owner, row, records):
     paper=records[row["paper"]]
@@ -402,7 +416,7 @@ def api(owner,method,path,body):
         if method=="POST":
             evidence=[{**chunk,**key,"chunk":str(i)} for i,chunk in enumerate(
                 chunks(s3_json(RESULTS,result_key(owner,paper,"pages"))))]
-            summary=nova("논문의 목적, 방법, 데이터, 결과와 한계를 요약하세요.",choose_summary_chunks(evidence),summary=True)
+            summary=summarize(choose_summary_chunks(evidence),row["title"])
             if not summary["sources"]:
                 raise ApiError("인용할 근거가 부족합니다.",422)
             save_json(summary_path,summary)
