@@ -62,7 +62,7 @@ def build():
         KeySchema=[{"AttributeName":"owner","KeyType":"HASH"},{"AttributeName":"paper","KeyType":"RANGE"}],
         AttributeDefinitions=[{"AttributeName":"owner","AttributeType":"S"},{"AttributeName":"paper","AttributeType":"S"}],
         SSESpecification={"SSEEnabled":True,"SSEType":"KMS","KMSMasterKeyId":get("Key","Arn")})
-    add("Group","AWS::OpenSearchServerless::CollectionGroup",Name=NAME,Generation="NEXTGEN",StandbyReplicas="DISABLED",
+    add("Group","AWS::OpenSearchServerless::CollectionGroup",Name=NAME,Generation="NEXTGEN",StandbyReplicas="ENABLED",
         CapacityLimits={"MinIndexingCapacityInOcu":0,"MinSearchCapacityInOcu":0,"MaxIndexingCapacityInOcu":2,"MaxSearchCapacityInOcu":2})
     add("Network","AWS::OpenSearchServerless::SecurityPolicy",Name=NAME,Type="network",
         Policy=json.dumps([{"Rules":[{"ResourceType":"collection","Resource":[f"collection/{NAME}"]}],"AllowFromPublic":True}]))
