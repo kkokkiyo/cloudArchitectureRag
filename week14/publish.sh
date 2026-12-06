@@ -9,7 +9,7 @@ aws cloudformation describe-stacks --stack-name researchmate-week14   --query 'S
 python3 -m pip install --quiet --target "$work" 'pypdf>=5,<7'
 cp index.py "$work/index.py"
 python3 -m zipfile -c "$out.zip" "$work"/*
-for function in worker api; do
+for function in worker api question; do
   aws lambda update-function-code --function-name "researchmate-week14-$function" --zip-file "fileb://$out.zip" --query LastUpdateStatus --output text
   aws lambda wait function-updated --function-name "researchmate-week14-$function"
 done
