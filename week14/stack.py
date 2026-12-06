@@ -20,7 +20,7 @@ def role(service, statements):
         {"Effect": "Allow", "Principal": {"Service": service}, "Action": "sts:AssumeRole"}]},
         Policies=[{"PolicyName": "ResearchMate", "PolicyDocument": {"Version": "2012-10-17", "Statement": statements}}])
 
-def build():
+def build(enable_question_route=True):
     resources = {}
     def add(name, kind, depends=None, **properties):
         resources[name] = {"Type": kind, "Properties": properties}
@@ -69,7 +69,7 @@ def build():
     add("Collection","AWS::OpenSearchServerless::Collection",Name=NAME,Type="VECTORSEARCH",CollectionGroupName=NAME,
         depends=["Group","Network"],EncryptionConfig={"KmsKeyArn":get("Key","Arn")})
     models = ["cohere.embed-multilingual-v3","amazon.nova-lite-v1:0"]
-    for kind in ("Api","Worker"):
+    for kind in ("Api","Worker","Question"):
         policies = [
             statement(["logs:CreateLogStream","logs:PutLogEvents"],get(kind+"RuntimeLogs","Arn")),
             statement(["dynamodb:GetItem","dynamodb:Query","dynamodb:PutItem","dynamodb:UpdateItem","dynamodb:DeleteItem"],get("Table","Arn")),
@@ -79,16 +79,25 @@ def build():
             statement(["aoss:APIAccessAll"],get("Collection","Arn")),
         ]
         if kind == "Worker":
-            policies.extend([statement(["textract:StartDocumentTextDetection","textract:GetDocumentTextDetection"],"*")])
+            policies[1] = statement(["dynamodb:GetItem","dynamodb:UpdateItem"],get("Table","Arn"))
+            policies[2:3] = [statement("s3:GetObject",sub("${Raw.Arn}/*")),
+                             statement(["s3:GetObject","s3:PutObject"],sub("${Results.Arn}/*"))]
+            policies.append(statement(["textract:StartDocumentTextDetection","textract:GetDocumentTextDetection"],"*"))
+        if kind == "Question":
+            policies[1] = statement("dynamodb:Query",get("Table","Arn"))
+            policies[2] = statement("s3:GetObject",sub("${Results.Arn}/*"))
+            policies[3] = statement("kms:Decrypt",get("Key","Arn"))
         add(kind+"RuntimeLogs","AWS::Logs::LogGroup",LogGroupName=f"/aws/lambda/{NAME}-{kind.lower()}",RetentionInDays=14)
         add(kind+"Role","AWS::IAM::Role",**role("lambda.amazonaws.com",policies))
         add(kind+"Function","AWS::Lambda::Function",FunctionName=f"{NAME}-{kind.lower()}",Runtime="python3.12",Handler="index.handler",
-            Role=get(kind+"Role","Arn"),Timeout=28 if kind=="Api" else 420,MemorySize=512,
-            Environment={"Variables":{"RAW":ref("Raw"),"RESULTS":ref("Results"),"TABLE":ref("Table"),"VECTOR":get("Collection","CollectionEndpoint")}},
+            Role=get(kind+"Role","Arn"),Timeout=420 if kind=="Worker" else 28,MemorySize=512,
+            Environment={"Variables":{"RAW":ref("Raw"),"RESULTS":ref("Results"),"TABLE":ref("Table"),"VECTOR":get("Collection","CollectionEndpoint"),"MODE":kind.lower()}},
             Code={"ZipFile":"def handler(event, context):\n    return {'statusCode': 503, 'body': 'Deploying ResearchMate'}"})
     add("DataAccess","AWS::OpenSearchServerless::AccessPolicy",Name=NAME,Type="data",Policy=sub(json.dumps([{
         "Rules":[{"ResourceType":"index","Resource":[f"index/{NAME}/papers"],"Permission":["aoss:CreateIndex","aoss:DescribeIndex","aoss:ReadDocument","aoss:WriteDocument"]}],
-        "Principal":["${ApiRole.Arn}","${WorkerRole.Arn}"]}])))
+        "Principal":["${ApiRole.Arn}","${WorkerRole.Arn}"]},{
+        "Rules":[{"ResourceType":"index","Resource":[f"index/{NAME}/papers"],"Permission":["aoss:ReadDocument"]}],
+        "Principal":["${QuestionRole.Arn}"]}])))
     add("HttpApi","AWS::ApiGatewayV2::Api",Name=NAME,ProtocolType="HTTP",CorsConfiguration={
         "AllowOrigins":[sub("https://${Distribution.DomainName}")],"AllowMethods":["GET","POST","PATCH","DELETE","OPTIONS"],
         "AllowHeaders":["authorization","content-type"]})
@@ -99,6 +108,14 @@ def build():
         IntegrationUri=get("ApiFunction","Arn"),PayloadFormatVersion="2.0",TimeoutInMillis=29000)
     add("Route","AWS::ApiGatewayV2::Route",ApiId=ref("HttpApi"),RouteKey="$default",AuthorizationType="JWT",
         AuthorizerId=ref("Authorizer"),Target=sub("integrations/${Integration}"))
+    add("QuestionIntegration","AWS::ApiGatewayV2::Integration",ApiId=ref("HttpApi"),IntegrationType="AWS_PROXY",
+        IntegrationUri=get("QuestionFunction","Arn"),PayloadFormatVersion="2.0",TimeoutInMillis=29000)
+    add("QuestionInvoke","AWS::Lambda::Permission",FunctionName=ref("QuestionFunction"),Action="lambda:InvokeFunction",
+        Principal="apigateway.amazonaws.com",SourceArn=sub("arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/POST/ask"))
+    if enable_question_route:
+        add("QuestionRoute","AWS::ApiGatewayV2::Route",depends="QuestionInvoke",ApiId=ref("HttpApi"),
+            RouteKey="POST /ask",AuthorizationType="JWT",AuthorizerId=ref("Authorizer"),
+            Target=sub("integrations/${QuestionIntegration}"))
     add("Preflight","AWS::ApiGatewayV2::Route",ApiId=ref("HttpApi"),RouteKey="OPTIONS /{proxy+}",
         AuthorizationType="NONE",Target=sub("integrations/${Integration}"))
     add("AccessLogs","AWS::Logs::LogGroup",LogGroupName=f"/aws/apigateway/{NAME}",RetentionInDays=14)
@@ -140,4 +157,5 @@ def build():
             "Resources":resources,"Outputs":{k:{"Value":v} for k,v in outputs.items()}}
 
 if __name__ == "__main__":
-    print(json.dumps(build()))
+    import sys
+    print(json.dumps(build(enable_question_route="--prepare" not in sys.argv)))
