@@ -100,6 +100,8 @@ def build():
         IntegrationUri=get("ApiFunction","Arn"),PayloadFormatVersion="2.0",TimeoutInMillis=29000)
     add("Route","AWS::ApiGatewayV2::Route",ApiId=ref("HttpApi"),RouteKey="$default",AuthorizationType="JWT",
         AuthorizerId=ref("Authorizer"),Target=sub("integrations/${Integration}"))
+    add("Preflight","AWS::ApiGatewayV2::Route",ApiId=ref("HttpApi"),RouteKey="OPTIONS /{proxy+}",
+        AuthorizationType="NONE",Target=sub("integrations/${Integration}"))
     add("AccessLogs","AWS::Logs::LogGroup",LogGroupName=f"/aws/apigateway/{NAME}",RetentionInDays=14)
     add("Stage","AWS::ApiGatewayV2::Stage",ApiId=ref("HttpApi"),StageName="$default",AutoDeploy=True,
         DefaultRouteSettings={"ThrottlingBurstLimit":4,"ThrottlingRateLimit":1},
