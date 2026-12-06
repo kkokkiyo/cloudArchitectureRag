@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import time
+import textwrap
 from collections import defaultdict
 from pathlib import PurePosixPath
 from urllib.error import HTTPError
@@ -100,7 +101,7 @@ def papers(owner):
 
 def embed(texts, purpose):
     result = BEDROCK.invoke_model(modelId=EMBED, contentType="application/json",
-        body=json.dumps({"texts":texts,"input_type":purpose,"truncate":"END"}))
+        body=json.dumps({"texts":[text[:1800] for text in texts],"input_type":purpose,"truncate":"END"}))
     vectors = json.load(result["body"])["embeddings"]
     if len(vectors) != len(texts) or any(len(vector) != 1024 for vector in vectors):
         raise ValueError("Embedding dimension mismatch")
@@ -152,8 +153,8 @@ def chunks(pages):
             words = text.split()
             for offset in range(0,len(words),205):
                 part = " ".join(words[offset:offset+240])
-                if part.strip():
-                    yield {"page":page_no,"section":section_name,"text":part}
+                for excerpt in textwrap.wrap(part,width=1800):
+                    yield {"page":page_no,"section":section_name,"text":excerpt}
                 if offset+240 >= len(words):
                     break
 
