@@ -419,6 +419,6 @@ def handler(event,context):
     except ApiError as exc:
         return respond(exc.status,{"error":str(exc)})
     except Exception as exc:
-        status=getattr(exc,"code",None)
-        logger.warning("request_failed id=%s method=%s type=%s upstream=%s",ctx["requestId"],method,type(exc).__name__,status)
+        status=getattr(exc,"code",None) or getattr(exc,"response",{}).get("Error",{}).get("Code")
+        logger.warning("request_failed id=%s method=%s type=%s upstream=%s operation=%s",ctx["requestId"],method,type(exc).__name__,status,getattr(exc,"operation_name",""))
         return respond(502,{"error":"요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요."})
