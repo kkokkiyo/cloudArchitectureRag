@@ -282,6 +282,7 @@ def citation(owner, row, records):
     paper=records[row["paper"]]
     page=row["page"]
     return {"paper":paper["paper"],"title":paper["title"],"authors":paper.get("authors",""),"year":paper.get("year",""),
+            "license":paper.get("license",""),
             "page":page,"section":row["section"],"chunk":row["chunk"],"source":paper.get("source","")}
 
 def retrieve(owner,keys,vector,count):
