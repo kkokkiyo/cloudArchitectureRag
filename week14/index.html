@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ResearchMate · 개인 논문 자료함</title>
+<style>
+body{font:16px/1.6 system-ui,sans-serif;background:#f2f4f8;color:#152637;margin:0} main{width:min(950px,92%);margin:2rem auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:1rem} section{background:white;padding:1.25rem;margin:1rem 0;border:1px solid #ccd9e4;border-radius:.7rem}
+input,textarea,button{font:inherit;padding:.45rem .65rem} button{cursor:pointer;color:#143354;background:#e8eff9;border:1px solid #8298b2;border-radius:.35rem}
+label{display:block;margin:.4rem 0} input:not([type=checkbox]),textarea{box-sizing:border-box;width:100%} textarea{resize:vertical}
+fieldset{border:1px solid #8ba3bc;margin:.7rem 0} input[type=checkbox]{margin-right:.5rem} .row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.result{white-space:pre-wrap}.muted{color:#475b70}a{color:#164e96} [hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<header><h1>ResearchMate</h1><button id="auth"></button></header>
+<p id="notice" role="status" aria-live="polite"></p>
+<p id="guest" hidden>로그인 후 개인 자료함에 논문을 등록하고 근거 페이지를 확인할 수 있습니다.</p>
+<div id="workspace" hidden>
+<section><h2>논문 등록</h2>
+<form id="register">
+<label>논문 제목 <input name="title" required maxlength="220"></label>
+<label>저자 <input name="authors" maxlength="250"></label>
+<label>연도 <input name="year" inputmode="numeric" maxlength="4"></label>
+<label>이용 조건 <input name="license" maxlength="80"></label>
+<label>공개 PDF 또는 arXiv URL <input type="url" name="url"></label>
+<label>PDF 파일 <input type="file" name="file" accept="application/pdf"></label>
+<p class="muted">URL 또는 파일 중 하나를 선택하세요. 최대 12MB, 80페이지, 20편까지 등록할 수 있습니다.</p>
+<button>자료 등록</button>
+</form></section>
+<section><div class="row"><h2>개인 자료함</h2><button id="refresh">새로고침</button></div>
+<fieldset id="papers"><legend>질문 범위 · 선택하지 않으면 완료된 전체 자료</legend></fieldset>
+<div id="summary" class="result" aria-live="polite"></div>
+</section>
+<section><h2>논문에 질문하기</h2><form id="ask"><label>질문 <textarea id="question" minlength="2" maxlength="400" required></textarea></label>
+<button>질문 보내기</button> <button id="compare" type="button">선택한 논문 비교</button></form>
+<div id="answer" class="result" aria-live="polite"></div></section>
+</div>
+</main><script>
+const config=__CONFIG__;
+const find=id=>document.getElementById(id);
+const safeText=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
+const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
+const redirect=location.origin+"/";
+let token=sessionStorage.getItem("researchmate.token");
+const showNotice=message=>{find("notice").textContent=message};
+async function login(){
+    const verifier=encode(crypto.getRandomValues(new Uint8Array(40)));
+    const state=encode(crypto.getRandomValues(new Uint8Array(18)));
+    sessionStorage.setItem("researchmate.verifier",verifier);
+    sessionStorage.setItem("researchmate.state",state);
+    const challenge=encode(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
+    location.href=config.Auth+"/oauth2/authorize?"+new URLSearchParams({client_id:config.Client,redirect_uri:redirect,response_type:"code",scope:"openid",state,code_challenge:challenge,code_challenge_method:"S256"});
+}
+async function start(){
+    const params=new URLSearchParams(location.search);
+    if(params.has("code")){
+        const verifier=sessionStorage.getItem("researchmate.verifier");
+        if(!verifier||params.get("state")!==sessionStorage.getItem("researchmate.state")) throw Error("로그인 세션을 확인하지 못했습니다.");
+        const res=await fetch(config.Auth+"/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({
+            grant_type:"authorization_code",client_id:config.Client,code:params.get("code"),redirect_uri:redirect,code_verifier:verifier})});
+        if(!res.ok) throw Error("로그인 토큰을 받지 못했습니다.");
+        token=(await res.json()).id_token;
+        sessionStorage.setItem("researchmate.token",token);
+        sessionStorage.removeItem("researchmate.verifier");
+        sessionStorage.removeItem("researchmate.state");
+        history.replaceState(null,"",redirect);
+    }
+    find("auth").textContent=token?"로그아웃":"로그인";
+    find("auth").onclick=token?()=>{
+        sessionStorage.removeItem("researchmate.token");
+        location.href=config.Auth+"/logout?"+new URLSearchParams({client_id:config.Client,logout_uri:redirect});
+    }:login;
+    find("workspace").hidden=!token;
+    find("guest").hidden=Boolean(token);
+    if(token) await refresh();
+}
+async function api(path,method="GET",data){
+    const headers={Authorization:"Bearer "+token};
+    if(data!==undefined)headers["Content-Type"]="application/json";
+    const res=await fetch(config.Api+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data)});
+    const result=await res.json();
+    if(!res.ok) throw Error(res.status===401?"세션이 만료되었습니다. 다시 로그인하세요.":result.error||"요청 실패");
+    return result;
+}
+function bind(button,run){
+    button.disabled=true;
+    return Promise.resolve().then(run).catch(err=>showNotice(err.message)).finally(()=>{button.disabled=false});
+}
+function action(text,run){
+    const button=safeText("button",text);
+    button.type="button";
+    button.onclick=()=>bind(button,run);
+    return button;
+}
+async function refresh(){
+    const list=find("papers");
+    const chosen=new Set(selected());
+    const rows=await api("/papers");
+    list.replaceChildren(safeText("legend","질문 범위 · 선택하지 않으면 완료된 전체 자료"));
+    for(const paper of rows){
+        const line=document.createElement("div"); line.className="row";
+        const label=document.createElement("label");
+        const input=Object.assign(document.createElement("input"),{type:"checkbox",value:paper.paper,disabled:paper.status!=="ready",checked:chosen.has(paper.paper)});
+        const status={queued:"대기",processing:"처리 중",ready:"완료",failed:"실패"}[paper.status]||paper.status;
+        label.append(input,document.createTextNode(paper.title+" · "+status));
+        line.append(label);
+        const path="/papers/"+paper.paper;
+        if(paper.status==="ready") line.append(action("요약",async()=>{
+            const result=await api(path+"/summary");
+            const target=find("summary");
+            const names={purpose:"목적",methods:"방법",data:"데이터",results:"결과",limitations:"한계"};
+            target.replaceChildren(safeText("h3",paper.title));
+            for(const [field,label] of Object.entries(names)) target.append(safeText("p",label+" · "+(result[field]||"확인 가능한 근거 없음")));
+            addSources(target,result.sources);
+        }));
+        if(paper.status==="failed") line.append(action("다시 처리",async()=>{await api(path+"/retry","POST",{}); await refresh()}));
+        line.append(action("제목 수정",async()=>{
+            const title=prompt("논문 제목",paper.title);
+            if(title?.trim()){await api(path,"PATCH",{title});await refresh()}
+        }));
+        if(paper.status!=="processing") line.append(action("삭제",async()=>{
+            if(confirm("원문과 검색 색인을 삭제할까요?")){await api(path,"DELETE");await refresh()}
+        }));
+        list.append(line);
+    }
+    if(!rows.length) list.append(safeText("p","등록한 논문이 없습니다."));
+}
+function selected(){return [...find("papers").querySelectorAll("input:checked")].map(x=>x.value)}
+function addSources(target,sources){
+    if(!sources?.length)return;
+    target.append(safeText("h3","근거 페이지"));
+    const list=document.createElement("ol");
+    for(const source of sources){
+        const li=document.createElement("li");
+        const link=safeText("a",source.title+" · PDF "+source.page+"쪽 · "+source.section);
+        link.href=source.source?source.source.split("#")[0]+"#page="+source.page:"#";
+        link.rel="noopener";link.target="_blank";
+        if(!source.source)link.onclick=async event=>{
+            event.preventDefault();
+            const pdf=await api("/papers/"+source.paper+"/pdf");
+            window.open(pdf.url+"#page="+source.page,"_blank","noopener");
+        };
+        li.append(link);list.append(li);
+    }
+    target.append(list);
+}
+find("register").onsubmit=event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    const fields=Object.fromEntries(new FormData(form));
+    bind(event.submitter,async()=>{
+        const file=fields.file;
+        delete fields.file;
+        if(Boolean(file.size)===Boolean(fields.url))throw Error("URL 또는 파일 중 하나를 선택하세요.");
+        if(file.size>12_000_000)throw Error("PDF가 12MB를 초과했습니다.");
+        if(file.size)fields.sha256=[...new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer()))].map(n=>n.toString(16).padStart(2,"0")).join("");
+        const result=await api("/papers","POST",fields);
+        if(result.upload){
+            const upload=new FormData();
+            for(const [key,value] of Object.entries(result.upload.fields))upload.append(key,value);
+            upload.append("file",file);
+            if(!(await fetch(result.upload.url,{method:"POST",body:upload})).ok)throw Error("S3 파일 업로드에 실패했습니다.");
+        }
+        showNotice(result.duplicate?"이미 등록한 자료입니다.":"등록했습니다. 잠시 후 처리 상태를 새로고침하세요.");
+        form.reset();
+        await refresh();
+    });
+};
+async function ask(question,papers){
+    showNotice("근거를 검색하고 있습니다.");
+    const result=await api("/ask","POST",{question,papers});
+    const out=find("answer");
+    out.replaceChildren(safeText("p",result.answer));
+    addSources(out,result.sources);
+    showNotice(result.sources.length?"답변과 근거 페이지를 찾았습니다.":"확인 가능한 근거가 없습니다.");
+}
+find("ask").onsubmit=event=>{event.preventDefault();bind(event.submitter,()=>ask(find("question").value,selected()))};
+find("compare").onclick=event=>bind(event.currentTarget,()=>{
+    const papers=selected();
+    if(papers.length<2||papers.length>3)throw Error("비교할 논문을 2~3편 선택하세요.");
+    return ask("선택 논문별 연구 방법, 평가 지표, 결과, 한계를 표 형태로 비교하세요.",papers);
+});
+find("refresh").onclick=event=>bind(event.currentTarget,refresh);
+start().catch(err=>showNotice(err.message));
+</script></body></html>
