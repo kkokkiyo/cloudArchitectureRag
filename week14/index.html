@@ -107,8 +107,13 @@ async function refresh(){
         line.append(label);
         const path="/papers/"+paper.paper;
         if(paper.status==="ready") line.append(action("요약",async()=>{
-            const result=await api(path+"/summary");
+            let result=await api(path+"/summary");
             const target=find("summary");
+            if(!result.sources?.length){
+                target.replaceChildren(safeText("p","근거가 있는 요약을 찾고 있습니다."));
+                try { result=await api(path+"/summary","POST",{}); }
+                catch(error){ target.replaceChildren(safeText("p",error.message)); return; }
+            }
             const names={purpose:"목적",methods:"방법",data:"데이터",results:"결과",limitations:"한계"};
             target.replaceChildren(safeText("h3",paper.title));
             for(const [field,label] of Object.entries(names)) target.append(safeText("p",label+" · "+(result[field]||"확인 가능한 근거 없음")));
