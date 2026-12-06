@@ -84,7 +84,6 @@ def build():
         add(kind+"Role","AWS::IAM::Role",**role("lambda.amazonaws.com",policies))
         add(kind+"Function","AWS::Lambda::Function",FunctionName=f"{NAME}-{kind.lower()}",Runtime="python3.12",Handler="index.handler",
             Role=get(kind+"Role","Arn"),Timeout=28 if kind=="Api" else 420,MemorySize=512,
-            ReservedConcurrentExecutions=2,
             Environment={"Variables":{"RAW":ref("Raw"),"RESULTS":ref("Results"),"TABLE":ref("Table"),"VECTOR":get("Collection","CollectionEndpoint")}},
             Code={"ZipFile":"def handler(event, context):\n    return {'statusCode': 503, 'body': 'Deploying ResearchMate'}"})
     add("DataAccess","AWS::OpenSearchServerless::AccessPolicy",Name=NAME,Type="data",Policy=sub(json.dumps([{
