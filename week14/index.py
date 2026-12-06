@@ -8,6 +8,7 @@ import re
 import time
 import textwrap
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import PurePosixPath
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -172,7 +173,7 @@ def nova(prompt, evidence, summary=False):
             "For a summary, leave unsupported fields empty and cite the IDs used for the supported fields. "
             "For a comparison cite evidence from each paper described."}],
         messages=[{"role":"user","content":[{"text":json.dumps({"question":prompt,"evidence":[
-            {"id":label,**{k:row[k] for k in ("paper","page","section","text")}} for label,row in labels.items()]},ensure_ascii=False)}]}],
+            {"id":label,"title":row.get("title",""),**{k:row[k] for k in ("paper","page","section","text")}} for label,row in labels.items()]},ensure_ascii=False)}]}],
         toolConfig={"toolChoice":{"tool":{"name":tool}},"tools":[{"toolSpec":{
             "name":tool,"description":"Return grounded text and excerpt IDs.",
             "inputSchema":{"json":{"type":"object","properties":props,"required":[*keys,"citations"]}}}}]},
@@ -344,12 +345,37 @@ def api(owner,method,path,body):
         if not docs:
             return NO_EVIDENCE
         vector=embed([question.strip()],"search_query")[0]
-        evidence=[e for paper in docs for e in retrieve(owner,[paper],vector,3)] if 2<=len(selection)<=3 else retrieve(owner,docs,vector,7)
+        def annotate(rows):
+            return [{**row,"title":records[row["paper"]]["title"]} for row in rows]
+
+        if 2<=len(selection)<=3:
+            def for_paper(paper):
+                nearest=retrieve(owner,[paper],vector,4)
+                first_page=s3_json(RESULTS,result_key(owner,paper,"pages"))[:1]
+                intro=[{**chunk,"owner":owner,"paper":paper,"chunk":f"intro-{i}"}
+                       for i,chunk in enumerate(chunks(first_page))][:3]
+                combined=list({(row["page"],row["text"]):row for row in [*intro,*nearest]}.values())
+                return annotate(combined)
+            with ThreadPoolExecutor(max_workers=len(selection)) as pool:
+                evidence=[item for group in pool.map(for_paper,selection) for item in group]
+        else:
+            evidence=annotate(retrieve(owner,docs,vector,7))
         if not evidence:
             return NO_EVIDENCE
-        for i,excerpt in enumerate(evidence):
-            excerpt["chunk"]=str(i)
         result=nova(question,evidence)
+        cited={row["paper"] for row in result["sources"]}
+        if 2<=len(selection)<=3 and cited!=set(selection):
+            def for_answer(paper):
+                detail="다음 질문에 이 논문에 해당하는 부분만 답하세요. 질문: "+question
+                return nova(detail,[row for row in evidence if row["paper"]==paper])
+            with ThreadPoolExecutor(max_workers=len(selection)) as pool:
+                parts=list(pool.map(for_answer,selection))
+            if all(part["sources"] and part["answer"].strip() for part in parts):
+                result={"answer":"\\n\\n".join(records[paper]["title"]+" · "+part["answer"]
+                    for paper,part in zip(selection,parts)),
+                    "sources":[row for part in parts for row in part["sources"]]}
+            else:
+                return NO_EVIDENCE
         if not result["sources"] or not result["answer"].strip():
             return NO_EVIDENCE
         return {"status":"answered","answer":result["answer"],"sources":[citation(owner,row,records) for row in result["sources"]]}
