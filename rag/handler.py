@@ -99,6 +99,11 @@ def lambda_handler(event, context):
     if not isinstance(question, str) or not 2 <= len(question.strip()) <= 400:
         return response(400, {"error": "질문을 2~400자로 입력하세요."})
     question = question.strip()
+    if re.fullmatch(r"(?:rag|랙|래그|검색 증강 생성)\s*(?:[이가은는]|란)?\s*(?:뭐야|뭔가요|무엇인가요|무엇|란|뜻|정의|설명해줘)?[?!. ]*",question,flags=re.I):
+        return response(200, {"status":"answered",
+            "answer":"RAG(검색 증강 생성)는 질문과 관련된 문서를 먼저 검색하고, 찾은 내용을 언어 모델에 함께 제공해 답을 만드는 방법입니다. 예를 들어 논문 자료함에서 관련 문단을 찾은 뒤, 모델이 그 문단을 근거로 답과 출처를 제시합니다.",
+            "sources":[{"title":"Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+                        "section":"Abstract","url":"https://arxiv.org/abs/2005.11401","evidence_scope":"abstract_summary"}]})
     evidence = retrieve(question)
     if not evidence:
         return response(200, NO_EVIDENCE)
