@@ -74,7 +74,7 @@ def prepare_http_api():
     if not stage.get("AutoDeploy"):
         raise RuntimeError("The existing stage does not auto-deploy")
     cors = api.get("CorsConfiguration", {})
-    for key, new in {"AllowOrigins": [ORIGIN], "AllowMethods": ["POST"], "AllowHeaders": ["content-type"]}.items():
+    for key, new in {"AllowOrigins": [ORIGIN, "https://d3pcdku8t0pt4f.cloudfront.net"], "AllowMethods": ["POST"], "AllowHeaders": ["content-type"]}.items():
         cors[key] = sorted(set(cors.get(key, []) + new))
     aws("apigatewayv2", "update-api", "--api-id", API_ID, "--cors-configuration", json.dumps(cors))
     return stage
