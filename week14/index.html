@@ -18,7 +18,7 @@ body{background:#f5f4ef;color:#1d2b28}main{width:min(1170px,92%);margin:1.5rem a
 <p class="hero">논문을 읽고, 원문을 근거로 질문하세요. 자료함에서 논문을 선택하면 검색 범위를 좁힐 수 있습니다.</p>
 <p id="notice" role="status" aria-live="polite"></p>
 <p id="guest">처음 방문했다면 <strong>로그인 → Sign up → 이메일 인증</strong> 순서로 시작하세요. 아래 공개 논문은 로그인 전에도 읽을 수 있습니다.</p>
-<section aria-labelledby="catalog-title"><h2 id="catalog-title">추천 논문</h2><p class="muted">PDF와 소개를 먼저 읽어 보세요. 질문하려면 원하는 논문을 개인 자료함에 담고 색인이 끝날 때까지 기다리세요.</p><div class="catalog-grid" id="catalog"></div></section>
+<section aria-labelledby="catalog-title"><h2 id="catalog-title">추천 논문</h2><p class="muted">PDF와 소개를 먼저 읽어 보세요. 질문하려면 원하는 논문을 개인 자료함에 담고 색인이 끝날 때까지 기다리세요.</p><details id="catalog-details" open><summary>추천 논문 12편 펼치기 또는 접기</summary><div class="catalog-grid" id="catalog"></div></details></section>
 <div id="workspace" hidden>
 <section id="register-panel"><details id="register-details"><summary>직접 논문 등록</summary>
 <form id="register">
@@ -51,6 +51,12 @@ const catalog=[
     ["GraphRAG · From Local to Global","Darren Edge 외","2024","CC BY 4.0","https://arxiv.org/abs/2404.16130","https://arxiv.org/pdf/2404.16130","문서에서 그래프를 구성하고 커뮤니티 요약을 사용해 자료 전체에 걸친 질문에 답하는 접근을 제시합니다."],
     ["REPLUG","Weijia Shi 외","2023","CC BY 4.0","https://arxiv.org/abs/2301.12652","https://arxiv.org/pdf/2301.12652","모델 내부를 수정하기 어려운 상황에서 외부 문서 검색 결과를 활용하는 방법을 다룹니다."],
     ["ADCanvas","Franklin Mingzhe Li 외","2026","CC BY 4.0","https://storage.googleapis.com/gweb-research2023-media/pubtools/1033936.pdf","https://storage.googleapis.com/gweb-research2023-media/pubtools/1033936.pdf","시각장애·저시력 제작자가 영상 화면해설을 작성하고 편집하도록 돕는 도구입니다."],
+    ["Ragas","Shahul Es 외","2023","CC BY 4.0","https://arxiv.org/abs/2309.15217","https://arxiv.org/pdf/2309.15217","검색된 문맥과 생성 답변을 각각 평가하는 방법을 설명합니다."],
+    ["Ability Heuristics","Claire L. Mitchell 외","2026","CC BY 4.0","https://faculty.washington.edu/wobbrock/pubs/chi-26.05.pdf","https://faculty.washington.edu/wobbrock/pubs/chi-26.05.pdf","접근성 점검에 사용할 수 있는 능력 중심 휴리스틱을 연구합니다."],
+    ["Searching for Best Practices in RAG","Xiaohua Wang 외","2024","CC BY 4.0","https://arxiv.org/abs/2407.01219","https://arxiv.org/pdf/2407.01219","RAG 처리 단계별 방법을 평가해 성능과 비용을 고려한 조합을 살핍니다."],
+    ["RAG vs. GraphRAG","Haoyu Han 외","2025","CC BY 4.0","https://arxiv.org/abs/2502.11371","https://arxiv.org/pdf/2502.11371","질의응답과 요약 같은 과제에서 일반 RAG와 그래프 기반 RAG를 비교합니다."],
+    ["From BM25 to Corrective RAG","Meftun Akarsu 외","2026","CC BY 4.0","https://arxiv.org/abs/2604.01733","https://arxiv.org/pdf/2604.01733","텍스트와 표가 섞인 문서에서 여러 검색 전략을 평가합니다."],
+    ["TeaRAG","Chao Zhang 외","2026","CC BY 4.0","https://arxiv.org/abs/2511.05385","https://arxiv.org/pdf/2511.05385","토큰 사용량을 줄이는 에이전트 기반 RAG 접근을 제안합니다."],
     ["텍스트 기반 촉각 그래픽 생성","Ruihan Gao 외","2026","CC BY-NC-SA 4.0","","https://arxiv.org/pdf/2607.22674","텍스트로 3D 인쇄용 촉각 그래픽을 생성합니다. 원본 PDF는 12MB를 넘어 압축 후 직접 업로드할 수 있습니다."]
 ];
 function renderCatalog(){
@@ -77,7 +83,13 @@ function updateScope(){
     const picks=selected();
     const checked=[...find("papers").querySelectorAll("input:not(:disabled)")];
     find("scope").textContent=picks.length?"선택한 논문 "+picks.length+"편에서 검색합니다.":checked.length?"완료된 전체 논문 "+checked.length+"편에서 검색합니다.":"추천 논문을 담거나 PDF를 등록하면 질문할 수 있습니다.";
-    const examples=["선택 범위의 논문에서 핵심 연구 방법을 설명해줘.","논문이 보고한 실험 데이터와 결과를 정리해줘.","저자들이 밝힌 연구 한계를 알려줘."];
+    const names=checked.filter(box=>box.checked).map(box=>box.dataset.title);
+    const name=names.length===1?names[0]:"검색 범위에 포함된 논문";
+    const examples=[
+        name+"의 핵심 연구 방법을 설명해줘.",
+        name+"에서 사용한 실험 데이터와 주요 결과를 정리해줘.",
+        name+"에서 저자가 밝힌 연구 한계를 알려줘."
+    ];
     find("suggestions").replaceChildren(...examples.map((question,i)=>{
         const button=action(["핵심 방법","실험 결과","연구 한계"][i],()=>{find("question").value=question;find("question").focus()});
         button.className="chip";button.disabled=!checked.length;return button;
@@ -116,7 +128,7 @@ async function start(){
     find("workspace").hidden=!token;
     find("guest").hidden=Boolean(token);
     renderCatalog();
-    if(token) await refresh();
+    if(token){find("catalog-details").open=false; await refresh();}
 }
 async function api(path,method="GET",data){
     const headers={Authorization:"Bearer "+token};
@@ -145,6 +157,7 @@ async function refresh(){
         const line=document.createElement("div"); line.className="paper-row";
         const label=document.createElement("label");
         const input=Object.assign(document.createElement("input"),{type:"checkbox",value:paper.paper,disabled:paper.status!=="ready",checked:chosen.has(paper.paper)});
+        input.dataset.title=paper.title;
         const status={queued:"대기",processing:"처리 중",ready:"완료",failed:"실패"}[paper.status]||paper.status;
         label.append(input,document.createTextNode(paper.title+" · "+status));
         line.append(label);
