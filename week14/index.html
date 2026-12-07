@@ -10,14 +10,17 @@ input,textarea,button{font:inherit;padding:.45rem .65rem} button{cursor:pointer;
 label{display:block;margin:.4rem 0} input:not([type=checkbox]),textarea{box-sizing:border-box;width:100%} textarea{resize:vertical}
 fieldset{border:1px solid #8ba3bc;margin:.7rem 0} input[type=checkbox]{margin-right:.5rem} .row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 .result{white-space:pre-wrap}.muted{color:#475b70}a{color:#164e96} [hidden]{display:none!important}
+body{background:#f5f4ef;color:#1d2b28}main{width:min(1170px,92%);margin:1.5rem auto 4rem}header{border-bottom:1px solid #d8dcd2;margin-bottom:1.45rem}h1,h2,h3{line-height:1.2}h1{font:700 clamp(2rem,5vw,3.5rem)/1 Georgia,serif;letter-spacing:-.055em}h2{font-size:1.3rem}section{border-color:#d8dcd2;background:#fffefa;padding:1.3rem}button{background:#edf3eb;color:#204538;border-color:#aebfb2}button:hover{background:#dceade}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #427c64;outline-offset:3px}#auth,button[type=submit]{background:#214b3b;color:white;border-color:#214b3b}.catalog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}.catalog-card,.paper-row{border:1px solid #d8dcd2;border-radius:.55rem;padding:.9rem;background:#fafaf5}.catalog-card h3{font-size:1rem;margin:.2rem 0}.catalog-card p{font-size:.9rem}.paper-row{margin:.55rem 0}.paper-row label{font-weight:650}.hero{max-width:68ch}#workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:1rem;align-items:start}#workspace section{margin:0}#register-panel{grid-column:1/-1}#notice:empty{display:none}#notice{background:#eaf1e8;padding:.65rem .9rem;border-radius:.45rem}.chip{font-size:.88rem}textarea{min-height:6rem;border:1px solid #aebfb2;border-radius:.45rem;background:#fff}input{border:1px solid #aebfb2;border-radius:.35rem}fieldset{border-color:#d8dcd2}a{color:#245c4a}#answer:not(:empty),#summary:not(:empty){border-left:3px solid #648a74;padding:0 .8rem;margin-top:1rem}@media(max-width:760px){#workspace,.catalog-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body><main>
-<header><h1>ResearchMate</h1><button id="auth"></button></header>
+<header><h1>ResearchMate</h1><button id="auth" type="button">로그인</button></header>
+<p class="hero">논문을 읽고, 원문을 근거로 질문하세요. 자료함에서 논문을 선택하면 검색 범위를 좁힐 수 있습니다.</p>
 <p id="notice" role="status" aria-live="polite"></p>
-<p id="guest" hidden>로그인 후 개인 자료함에 논문을 등록하고 근거 페이지를 확인할 수 있습니다.</p>
+<p id="guest">처음 방문했다면 <strong>로그인 → Sign up → 이메일 인증</strong> 순서로 시작하세요. 아래 공개 논문은 로그인 전에도 읽을 수 있습니다.</p>
+<section aria-labelledby="catalog-title"><h2 id="catalog-title">추천 논문</h2><p class="muted">PDF와 소개를 먼저 읽어 보세요. 질문하려면 원하는 논문을 개인 자료함에 담고 색인이 끝날 때까지 기다리세요.</p><div class="catalog-grid" id="catalog"></div></section>
 <div id="workspace" hidden>
-<section><h2>논문 등록</h2>
+<section id="register-panel"><details id="register-details"><summary>직접 논문 등록</summary>
 <form id="register">
 <label>논문 제목 <input name="title" required maxlength="220"></label>
 <label>저자 <input name="authors" maxlength="250"></label>
@@ -27,12 +30,12 @@ fieldset{border:1px solid #8ba3bc;margin:.7rem 0} input[type=checkbox]{margin-ri
 <label>PDF 파일 <input type="file" name="file" accept="application/pdf"></label>
 <p class="muted">URL 또는 파일 중 하나를 선택하세요. 최대 12MB, 80페이지, 20편까지 등록할 수 있습니다.</p>
 <button>자료 등록</button>
-</form></section>
+</form></details></section>
 <section><div class="row"><h2>개인 자료함</h2><button id="refresh">새로고침</button></div>
 <fieldset id="papers"><legend>질문 범위 · 선택하지 않으면 완료된 전체 자료</legend></fieldset>
 <div id="summary" class="result" aria-live="polite"></div>
 </section>
-<section><h2>논문에 질문하기</h2><form id="ask"><label>질문 <textarea id="question" minlength="2" maxlength="400" required></textarea></label>
+<section><h2>논문에 질문하기</h2><form id="ask"><p id="scope" class="muted"></p><div id="suggestions" class="row"></div><label>질문 <textarea id="question" minlength="2" maxlength="400" placeholder="예: 선택한 논문의 핵심 방법과 실험 결과를 설명해줘" required></textarea></label>
 <button>질문 보내기</button> <button id="compare" type="button">선택한 논문 비교</button></form>
 <div id="answer" class="result" aria-live="polite"></div></section>
 </div>
@@ -42,6 +45,45 @@ const find=id=>document.getElementById(id);
 const safeText=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
 const redirect=location.origin+"/";
+const catalog=[
+    ["Self-RAG","Akari Asai 외","2023","CC BY 4.0","https://arxiv.org/abs/2310.11511","https://arxiv.org/pdf/2310.11511","검색이 필요한 시점을 판단하고, 찾은 문단과 생성한 답변을 평가하는 RAG 방법을 소개합니다."],
+    ["RAFT","Tianjun Zhang 외","2024","CC BY 4.0","https://arxiv.org/abs/2403.10131","https://arxiv.org/pdf/2403.10131","도메인 문서로 모델을 학습시키고, 관련 문서와 방해 문서를 구분하는 방법을 다룹니다."],
+    ["GraphRAG · From Local to Global","Darren Edge 외","2024","CC BY 4.0","https://arxiv.org/abs/2404.16130","https://arxiv.org/pdf/2404.16130","문서에서 그래프를 구성하고 커뮤니티 요약을 사용해 자료 전체에 걸친 질문에 답하는 접근을 제시합니다."],
+    ["REPLUG","Weijia Shi 외","2023","CC BY 4.0","https://arxiv.org/abs/2301.12652","https://arxiv.org/pdf/2301.12652","모델 내부를 수정하기 어려운 상황에서 외부 문서 검색 결과를 활용하는 방법을 다룹니다."],
+    ["ADCanvas","Franklin Mingzhe Li 외","2026","CC BY 4.0","https://storage.googleapis.com/gweb-research2023-media/pubtools/1033936.pdf","https://storage.googleapis.com/gweb-research2023-media/pubtools/1033936.pdf","시각장애·저시력 제작자가 영상 화면해설을 작성하고 편집하도록 돕는 도구입니다."],
+    ["텍스트 기반 촉각 그래픽 생성","Ruihan Gao 외","2026","CC BY-NC-SA 4.0","","https://arxiv.org/pdf/2607.22674","텍스트로 3D 인쇄용 촉각 그래픽을 생성합니다. 원본 PDF는 12MB를 넘어 압축 후 직접 업로드할 수 있습니다."]
+];
+function renderCatalog(){
+    const root=find("catalog");
+    root.replaceChildren();
+    for(const [title,authors,year,license,url,pdf,note] of catalog){
+        const card=document.createElement("article"); card.className="catalog-card";
+        const link=safeText("a","PDF 읽기");link.href=pdf;link.target="_blank";link.rel="noopener";
+        const meta=safeText("p",authors+" · "+year);meta.className="muted";
+        card.append(safeText("h3",title),meta,safeText("p",note),link);
+        if(url&&token){
+            const controls=document.createElement("div"); controls.className="row";
+            controls.append(action("자료함에 담기",async()=>{
+                const result=await api("/papers","POST",{title,authors,year,license,url});
+                await refresh();
+                showNotice(result.duplicate?"이미 등록된 논문입니다.":"등록했습니다. 개인 자료함에서 처리 상태를 확인하세요.");
+            }));
+            card.append(controls);
+        }
+        root.append(card);
+    }
+}
+function updateScope(){
+    const picks=selected();
+    const checked=[...find("papers").querySelectorAll("input:not(:disabled)")];
+    find("scope").textContent=picks.length?"선택한 논문 "+picks.length+"편에서 검색합니다.":checked.length?"완료된 전체 논문 "+checked.length+"편에서 검색합니다.":"추천 논문을 담거나 PDF를 등록하면 질문할 수 있습니다.";
+    const examples=["선택 범위의 논문에서 핵심 연구 방법을 설명해줘.","논문이 보고한 실험 데이터와 결과를 정리해줘.","저자들이 밝힌 연구 한계를 알려줘."];
+    find("suggestions").replaceChildren(...examples.map((question,i)=>{
+        const button=action(["핵심 방법","실험 결과","연구 한계"][i],()=>{find("question").value=question;find("question").focus()});
+        button.className="chip";button.disabled=!checked.length;return button;
+    }));
+}
+find("papers").addEventListener("change",updateScope);
 let token=sessionStorage.getItem("researchmate.token");
 const showNotice=message=>{find("notice").textContent=message};
 async function login(){
@@ -73,6 +115,7 @@ async function start(){
     }:login;
     find("workspace").hidden=!token;
     find("guest").hidden=Boolean(token);
+    renderCatalog();
     if(token) await refresh();
 }
 async function api(path,method="GET",data){
@@ -99,12 +142,22 @@ async function refresh(){
     const rows=await api("/papers");
     list.replaceChildren(safeText("legend","질문 범위 · 선택하지 않으면 완료된 전체 자료"));
     for(const paper of rows){
-        const line=document.createElement("div"); line.className="row";
+        const line=document.createElement("div"); line.className="paper-row";
         const label=document.createElement("label");
         const input=Object.assign(document.createElement("input"),{type:"checkbox",value:paper.paper,disabled:paper.status!=="ready",checked:chosen.has(paper.paper)});
         const status={queued:"대기",processing:"처리 중",ready:"완료",failed:"실패"}[paper.status]||paper.status;
         label.append(input,document.createTextNode(paper.title+" · "+status));
         line.append(label);
+        if(paper.status==="ready") line.append(action("PDF 읽기",async()=>{
+            const popup=window.open("about:blank","_blank");
+            if(!popup)throw Error("PDF를 열려면 팝업을 허용하세요.");
+            popup.opener=null;
+            try{const pdf=await api(path+"/pdf");popup.location.replace(pdf.url);}
+            catch(err){popup.close();throw err;}
+        }),action("이 논문에 질문",()=>{
+            for(const box of list.querySelectorAll("input[type=checkbox]"))box.checked=box===input;
+            updateScope();find("question").focus();
+        }));
         const path="/papers/"+paper.paper;
         if(paper.status==="ready") line.append(action("요약",async()=>{
             let result=await api(path+"/summary");
@@ -129,7 +182,8 @@ async function refresh(){
         }));
         list.append(line);
     }
-    if(!rows.length) list.append(safeText("p","등록한 논문이 없습니다."));
+    if(!rows.length) list.append(safeText("p","추천 논문을 담거나 직접 논문을 등록해 시작하세요."));
+    updateScope();
 }
 function selected(){return [...find("papers").querySelectorAll("input:checked")].map(x=>x.value)}
 function addSources(target,sources){
@@ -173,11 +227,13 @@ find("register").onsubmit=event=>{
     });
 };
 async function ask(question,papers){
+    if(!find("papers").querySelector("input:not(:disabled)"))throw Error("먼저 논문을 등록하고 상태가 완료인지 확인하세요.");
     showNotice("근거를 검색하고 있습니다.");
     const result=await api("/ask","POST",{question,papers});
     const out=find("answer");
     out.replaceChildren(safeText("p",result.answer));
     addSources(out,result.sources);
+    if(!result.sources.length)out.append(safeText("p","논문 제목과 확인하려는 항목을 함께 써 보세요. 예: Self-RAG에서 검색 여부를 어떻게 정하나요?"));
     showNotice(result.sources.length?"답변과 근거 페이지를 찾았습니다.":"확인 가능한 근거가 없습니다.");
 }
 find("ask").onsubmit=event=>{event.preventDefault();bind(event.submitter,()=>ask(find("question").value,selected()))};
@@ -187,5 +243,6 @@ find("compare").onclick=event=>bind(event.currentTarget,()=>{
     return ask("선택 논문별 연구 방법, 평가 지표, 결과, 한계를 표 형태로 비교하세요.",papers);
 });
 find("refresh").onclick=event=>bind(event.currentTarget,refresh);
+renderCatalog();
 start().catch(err=>showNotice(err.message));
 </script></body></html>
