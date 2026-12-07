@@ -17,8 +17,8 @@ body{background:#f5f4ef;color:#1d2b28}main{width:min(1170px,92%);margin:1.5rem a
 <header><h1>ResearchMate</h1><button id="auth" type="button">로그인</button></header>
 <p class="hero">논문을 읽고, 원문을 근거로 질문하세요. 자료함에서 논문을 선택하면 검색 범위를 좁힐 수 있습니다.</p>
 <p id="notice" role="status" aria-live="polite"></p>
-<p id="guest">처음 방문했다면 <strong>로그인 → Sign up → 이메일 인증</strong> 순서로 시작하세요. 아래 공개 논문은 로그인 전에도 읽을 수 있습니다.</p>
-<section aria-labelledby="catalog-title"><h2 id="catalog-title">추천 논문</h2><p class="muted">PDF와 소개를 먼저 읽어 보세요. 질문하려면 원하는 논문을 개인 자료함에 담고 색인이 끝날 때까지 기다리세요.</p><details id="catalog-details" open><summary>추천 논문 12편 펼치기 또는 접기</summary><div class="catalog-grid" id="catalog"></div></details></section>
+<p id="guest">처음 방문했다면 <strong>로그인 → Sign up → 이메일 인증</strong> 순서로 시작하세요. 공개 논문은 로그인 전에도 읽고 질문할 수 있습니다.</p>
+<section aria-labelledby="catalog-title"><h2 id="catalog-title">추천 논문</h2><p class="muted">PDF와 소개를 먼저 읽어 보세요. 공개 논문 요약 자료에는 로그인 없이 질문할 수 있습니다. 내 PDF에 질문하려면 로그인 후 개인 자료함에 등록하세요.</p><details id="catalog-details" open><summary>추천 논문 12편 펼치기 또는 접기</summary><div class="catalog-grid" id="catalog"></div></details></section>
 <div id="workspace" hidden>
 <section id="register-panel"><details id="register-details"><summary>직접 논문 등록</summary>
 <form id="register">
@@ -35,12 +35,12 @@ body{background:#f5f4ef;color:#1d2b28}main{width:min(1170px,92%);margin:1.5rem a
 <fieldset id="papers"><legend>질문 범위 · 선택하지 않으면 완료된 전체 자료</legend></fieldset>
 <div id="summary" class="result" aria-live="polite"></div>
 </section>
-<section><h2>논문에 질문하기</h2><form id="ask"><p id="scope" class="muted"></p><div id="suggestions" class="row"></div><label>질문 <textarea id="question" minlength="2" maxlength="400" placeholder="예: 선택한 논문의 핵심 방법과 실험 결과를 설명해줘" required></textarea></label>
+</div><section id="chat-panel"><h2>논문에 질문하기</h2><label>검색 자료 <select id="chat-mode"><option value="public">공개 논문</option><option value="private" hidden>개인 자료함</option></select></label><p id="chat-status" class="muted" role="status" aria-live="polite"></p><form id="ask"><p id="scope" class="muted"></p><div id="suggestions" class="row"></div><label>질문 <textarea id="question" minlength="2" maxlength="400" placeholder="예: 선택한 논문의 핵심 방법과 실험 결과를 설명해줘" required></textarea></label>
 <button>질문 보내기</button> <button id="compare" type="button">선택한 논문 비교</button></form>
 <div id="answer" class="result" aria-live="polite"></div></section>
-</div>
 </main><script>
 const config=__CONFIG__;
+const publicAsk="https://n2mplvkt72.execute-api.ap-northeast-2.amazonaws.com/ask";
 const find=id=>document.getElementById(id);
 const safeText=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
 const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
@@ -80,22 +80,25 @@ function renderCatalog(){
     }
 }
 function updateScope(){
+    const isPublic=find("chat-mode").value==="public";
+    find("compare").hidden=isPublic;
     const picks=selected();
     const checked=[...find("papers").querySelectorAll("input:not(:disabled)")];
-    find("scope").textContent=picks.length?"선택한 논문 "+picks.length+"편에서 검색합니다.":checked.length?"완료된 전체 논문 "+checked.length+"편에서 검색합니다.":"추천 논문을 담거나 PDF를 등록하면 질문할 수 있습니다.";
+    find("scope").textContent=isPublic?"공개 질문은 시연용 논문 요약을 검색합니다. 개인 자료를 검색하려면 로그인 후 개인 자료함을 선택하세요.":picks.length?"선택한 논문 "+picks.length+"편에서 검색합니다.":checked.length?"완료된 전체 논문 "+checked.length+"편에서 검색합니다.":"추천 논문을 담거나 PDF를 등록하면 질문할 수 있습니다.";
     const names=checked.filter(box=>box.checked).map(box=>box.dataset.title);
     const name=names.length===1?names[0]:"검색 범위에 포함된 논문";
-    const examples=[
+    const examples=isPublic?["RAG가 뭐야?","Self-RAG에서 검색 여부를 어떻게 정하나요?","Self-RAG와 RAFT는 검색 문서를 어떻게 쓰나요?"]:[
         name+"의 핵심 연구 방법을 설명해줘.",
         name+"에서 사용한 실험 데이터와 주요 결과를 정리해줘.",
         name+"에서 저자가 밝힌 연구 한계를 알려줘."
     ];
     find("suggestions").replaceChildren(...examples.map((question,i)=>{
-        const button=action(["핵심 방법","실험 결과","연구 한계"][i],()=>{find("question").value=question;find("question").focus()});
-        button.className="chip";button.disabled=!checked.length;return button;
+        const button=action((isPublic?["RAG란?","Self-RAG","Self-RAG와 RAFT 비교"]:["핵심 방법","실험 결과","연구 한계"])[i],()=>{find("question").value=question;find("question").focus()});
+        button.className="chip";button.disabled=!isPublic&&!checked.length;return button;
     }));
 }
-find("papers").addEventListener("change",updateScope);
+find("papers").addEventListener("change",()=>{find("chat-mode").value="private";updateScope()});
+find("chat-mode").addEventListener("change",updateScope);
 let token=sessionStorage.getItem("researchmate.token");
 const showNotice=message=>{find("notice").textContent=message};
 async function login(){
@@ -127,6 +130,9 @@ async function start(){
     }:login;
     find("workspace").hidden=!token;
     find("guest").hidden=Boolean(token);
+    find("chat-mode").options[1].hidden=!token;
+    find("chat-mode").options[1].disabled=!token;
+    updateScope();
     renderCatalog();
     if(token){find("catalog-details").open=false; await refresh();}
 }
@@ -169,7 +175,7 @@ async function refresh(){
             catch(err){popup.close();throw err;}
         }),action("이 논문에 질문",()=>{
             for(const box of list.querySelectorAll("input[type=checkbox]"))box.checked=box===input;
-            updateScope();find("question").focus();
+            find("chat-mode").value="private";updateScope();find("question").focus();
         }));
         const path="/papers/"+paper.paper;
         if(paper.status==="ready") line.append(action("요약",async()=>{
@@ -185,7 +191,7 @@ async function refresh(){
             for(const [field,label] of Object.entries(names)) target.append(safeText("p",label+" · "+(result[field]||"확인 가능한 근거 없음")));
             addSources(target,result.sources);
         }));
-        if(paper.status==="failed") line.append(action("다시 처리",async()=>{await api(path+"/retry","POST",{}); await refresh()}));
+        if(paper.status==="failed" || (paper.status==="queued" && paper.source)) line.append(action("다시 처리",async()=>{await api(path+"/retry","POST",{}); await refresh()}));
         line.append(action("제목 수정",async()=>{
             const title=prompt("논문 제목",paper.title);
             if(title?.trim()){await api(path,"PATCH",{title});await refresh()}
@@ -240,16 +246,41 @@ find("register").onsubmit=event=>{
     });
 };
 async function ask(question,papers){
-    if(!find("papers").querySelector("input:not(:disabled)"))throw Error("먼저 논문을 등록하고 상태가 완료인지 확인하세요.");
-    showNotice("근거를 검색하고 있습니다.");
-    const result=await api("/ask","POST",{question,papers});
+    const isPublic=find("chat-mode").value==="public";
+    const status=find("chat-status");
     const out=find("answer");
-    out.replaceChildren(safeText("p",result.answer));
-    addSources(out,result.sources);
-    if(!result.sources.length)out.append(safeText("p","논문 제목과 확인하려는 항목을 함께 써 보세요. 예: Self-RAG에서 검색 여부를 어떻게 정하나요?"));
-    showNotice(result.sources.length?"답변과 근거 페이지를 찾았습니다.":"확인 가능한 근거가 없습니다.");
+    out.replaceChildren();
+    if(!isPublic&&!find("papers").querySelector("input:not(:disabled)")){
+        status.textContent="완료된 개인 논문이 없습니다. 지금 질문하려면 검색 자료를 공개 논문으로 바꾸세요.";
+        return;
+    }
+    status.textContent="근거를 검색하고 있습니다.";
+    try{
+        let result;
+        if(isPublic){
+            const res=await fetch(publicAsk,{method:"POST",headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({question}),signal:AbortSignal.timeout(26000)});
+            if(!res.ok)throw Error(res.status===429?"요청이 몰렸습니다. 잠시 후 다시 보내세요.":"공개 질의를 처리하지 못했습니다. 잠시 후 다시 시도하세요.");
+            result=await res.json();
+        }else result=await api("/ask","POST",{question,papers});
+        out.append(safeText("p",result.answer));
+        if(isPublic&&result.sources.length){
+            const list=document.createElement("ul");
+            for(const source of result.sources){
+                const item=document.createElement("li");
+                const link=safeText("a",source.title+" · "+source.section);
+                link.href=source.url;link.target="_blank";link.rel="noopener";
+                item.append(link);list.append(item);
+            }
+            out.append(list);
+        }else addSources(out,result.sources);
+        if(!result.sources.length)out.append(safeText("p",isPublic?"예: Self-RAG에서 검색 여부를 어떻게 정하나요?":"논문 제목과 확인하려는 항목을 함께 써 보세요."));
+        status.textContent=result.sources.length?"답변과 출처를 찾았습니다.":"확인 가능한 근거가 없습니다.";
+    }catch(error){
+        status.textContent=error.name==="TimeoutError"?"응답 시간이 초과됐습니다. 다시 보내세요.":error.message;
+    }
 }
-find("ask").onsubmit=event=>{event.preventDefault();bind(event.submitter,()=>ask(find("question").value,selected()))};
+find("ask").onsubmit=event=>{event.preventDefault();bind(event.submitter,()=>ask(find("question").value.trim(),selected()))};
 find("compare").onclick=event=>bind(event.currentTarget,()=>{
     const papers=selected();
     if(papers.length<2||papers.length>3)throw Error("비교할 논문을 2~3편 선택하세요.");
